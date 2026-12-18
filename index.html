@@ -172,17 +172,11 @@ const testMode=new URLSearchParams(location.search).get('uji')==='1'
 const accessStore=testMode?'akses-uji':'akses'
 const code=new URLSearchParams(location.hash.slice(1)).get('akses')
 if(code){sessionStorage.setItem(accessStore,code);history.replaceState(null,'',location.pathname+location.search)}
-function deviceId(){
- if(testMode)return 'test'
- const k='sdcq-jelajah-2026-device'
- if(!localStorage.getItem(k))localStorage.setItem(k,'dev-'+crypto.randomUUID())
- return localStorage.getItem(k)
-}
 if(testMode)document.querySelector('header').insertAdjacentHTML('afterend','<div style="background:#fff2ae;padding:12px;color:#194061">UJI COBA · Hasil masuk ke tab Uji Coba</div>')
 async function callSheet(action,payload){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000)
  try{
- const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,device:deviceId(),key:sessionStorage.getItem(accessStore),...payload})})
+ const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,key:sessionStorage.getItem(accessStore),...payload})})
  if(!res.ok)throw Error('server')
  const result=await res.json()
  if(result.error)throw Error(result.error)
@@ -191,7 +185,7 @@ async function callSheet(action,payload){
 }
 let sessionId, requestNo=0
 function home(){
-studentName=''
+requestNo++;sessionId=null;answers=[];idx=-1;practice=undefined;studentName=''
 view(`<div class="hero"><h1>${art(12)} Jelajah <span>Diriku</span></h1>
 <form id="entry" autocomplete="off" onsubmit="event.preventDefault();start()">
 <label for="grade">1. Pilih kelas</label><select required id="grade" onchange="changeClass()"><option value="">Pilih kelasmu</option>${classes.map(c=>'<option>'+c+'</option>').join('')}</select>
@@ -241,8 +235,8 @@ const form=app.querySelector('#entry'),notice=app.querySelector('#count')
 if(form.inert)return
 form.inert=true;notice.textContent='Memeriksa sesi…'
 try{
- if(!await callSheet('check',{room})){form.inert=false;notice.textContent='Jawaban sudah dikirim dari browser ini. Terima kasih!';return}
-}catch(e){notice.textContent='Sesi belum bisa dimulai. Periksa koneksi dan aktifkan penyimpanan browser.';form.inert=false;return}
+ if(!await callSheet('check',{room,name:studentName})){form.inert=false;notice.textContent='Nama dan kelas ini sudah mengisi. Terima kasih!';return}
+}catch(e){notice.textContent='Sesi belum bisa dimulai. Periksa koneksi lalu coba lagi.';form.inert=false;return}
 sessionId=crypto.randomUUID()
 idx=-1;answers=[];practice=undefined;welcome()}
 function leave(){
@@ -287,11 +281,11 @@ function nextQ(){
 if(idx===29){
  const id=sessionId
  view('<section class="panel"><h2>Menyimpan jawaban…</h2><p>Tunggu sebentar, ya.</p></section>','',null)
- const fail=(e)=>{if(e?.message==='duplicate')return view('<section class="panel"><h2>Jawaban sudah dikirim dari browser ini.</h2><p>Kiriman kedua tidak disimpan.</p></section>','',null);if(sessionId===id)view('<section class="panel"><h2>Jawaban belum terkonfirmasi</h2><p>Periksa koneksi dan jangan tutup halaman ini.</p><button class="cta" onclick="nextQ()">Kirim ulang</button></section>','',null)}
+ const fail=(e)=>{if(e?.message==='duplicate')return view('<section class="panel"><h2>Kamu sudah mengisi sebelumnya.</h2><p>Jawaban sebelumnya tetap tersimpan.</p><button class="cta" onclick="home()">Lanjut untuk saudara</button></section>','',null);if(sessionId===id)view('<section class="panel"><h2>Jawaban belum terkonfirmasi</h2><p>Periksa koneksi dan jangan tutup halaman ini.</p><button class="cta" onclick="nextQ()">Kirim ulang</button></section>','',null)}
  callSheet('save',{id,room,name:studentName,answers:answers.slice()}).then(saved=>{
  if(saved!==id)return fail()
  sessionId=null
- answers=[];view(`<section class="panel"><div class="stamp">${art(13)}</div><h2>${testMode?'Tersimpan di tab Uji Coba':'Jawaban sudah tersimpan!'}</h2><p>${icons.join(' ')}</p><h2>5 lencana terkumpul!</h2>Terima kasih sudah bercerita dengan jujur.${map(5)}<button class="cta" onclick="home()">${testMode?'Ulangi uji coba':'Beranda'}</button></section>`,'Beranda',home);
+ answers=[];view(`<section class="panel"><div class="stamp">${art(13)}</div><h2>${testMode?'Tersimpan di tab Uji Coba':'Jawaban sudah tersimpan!'}</h2><p>${icons.join(' ')}</p><h2>5 lencana terkumpul!</h2>Terima kasih sudah bercerita dengan jujur.${map(5)}<button class="cta" onclick="home()">${testMode?'Ulangi uji coba':'Lanjut untuk saudara'}</button></section>`,'Beranda',home);
  }).catch(fail)
  return}
 if(idx===-1){mission(0);return}
