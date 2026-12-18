@@ -116,15 +116,25 @@ Aku mencari tahu lebih banyak tentang hal yang kusukai.`.split('\n')
 let audioCtx,enabled=true,master
 function chime(...notes){
  if(!enabled)return
+ const button=document.querySelector('#sound')
+ function unavailable(){button.title='Suara tidak tersedia di browser ini';enabled=false;button.setAttribute('aria-pressed','false')}
  try{
- if(!audioCtx){audioCtx=new AudioContext();master=audioCtx.createGain();master.connect(audioCtx.destination)}
- if(audioCtx.state==='suspended')audioCtx.resume()
+ if(!audioCtx||audioCtx.state==='closed'){
+ const Context=window.AudioContext||window.webkitAudioContext
+ audioCtx=new Context();master=audioCtx.createGain();master.connect(audioCtx.destination)
+ }
+ function ring(){
+ if(!enabled)return
+ button.removeAttribute('title')
  notes.forEach((hz,i)=>{
- const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*.115
- o.frequency.value=hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.32)
- o.connect(g);g.connect(master);o.start(t);o.stop(t+.34)
+ const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+.015+i*.135
+ o.frequency.value=hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+.015);g.gain.exponentialRampToValueAtTime(.075,t+.13);g.gain.exponentialRampToValueAtTime(.0001,t+.41)
+ o.connect(g);g.connect(master);o.start(t);o.stop(t+.43)
  })
- }catch{}
+ }
+ if(audioCtx.state!=='running')audioCtx.resume().then(ring).catch(unavailable)
+ else ring()
+ }catch{unavailable()}
 }
 function toggleFx(){
  enabled=!enabled;if(master)master.gain.value=enabled?1:0
@@ -190,6 +200,7 @@ view(`<div class="hero"><h1>${art(12)} Jelajah <span>Diriku</span></h1>
 <div id="matches"></div><button class="cta" id="play" disabled>Mulai bermain →</button></form></div>`,'',null)
 }
 function changeClass(){
+ if(app.querySelector("#grade").value)chime(523);
  const c=app.querySelector('#grade').value, token=++requestNo
  const field=app.querySelector('#student'),notice=app.querySelector('#count')
  field.disabled=true;field.value='';searchNames()
@@ -215,12 +226,13 @@ box.replaceChildren();box.scrollTop=0;play.disabled=true;studentName=''
 notice.textContent=q&&!list.length?'Nama tidak ditemukan.':''
 for(let n of list){
 let btn=document.createElement('button');btn.type='button';btn.textContent=n
-btn.onclick=()=>{studentName=n;f.value=n;box.replaceChildren();notice.textContent='';play.disabled=false;play.focus()}
+btn.onclick=()=>{chime(523,659);studentName=n;f.value=n;box.replaceChildren();notice.textContent='';play.disabled=false;play.focus()}
 box.append(btn)
 }
 }
 let studentName=''
 async function start(){
+ chime(523,659,784)
 const field=document.getElementById('student'),grade=document.getElementById('grade')
 if(!classes.includes(grade.value))return grade.reportValidity()
 if(!roster[grade.value]?.includes(studentName)||field.value!==studentName)return
@@ -268,9 +280,10 @@ view(`<section class="panel"><div class="row"><b>${train?'Latihan':icons[level]+
 <div class="row"><button class="quiet" onclick="idx--;question()" ${train?'disabled':''}>← Kembali</button><button id="next" class="cta" onclick="nextQ()" ${val==null?'disabled':''}>${idx===29?'Selesai ✓':'Lanjut →'}</button></div></section>`,'✕ Keluar',leave)
 
 }
-function choose(n){if(idx<0)practice=n;else answers[idx]=n;document.querySelectorAll('.opt').forEach((b,i)=>b.classList.toggle('selected',i===n));document.getElementById('next').disabled=false;document.getElementById('hint').innerText=labels[n]}
+function choose(n){chime(660);if(idx<0)practice=n;else answers[idx]=n;document.querySelectorAll('.opt').forEach((b,i)=>b.classList.toggle('selected',i===n));document.getElementById('next').disabled=false;document.getElementById('hint').innerText=labels[n]}
 
 function nextQ(){
+ chime(587,740);
 if(idx===29){
  const id=sessionId
  view('<section class="panel"><h2>Menyimpan jawaban…</h2><p>Tunggu sebentar, ya.</p></section>','',null)
