@@ -109,6 +109,12 @@ function speak(t){
 function view(html,title,fn){clearInterval(clock);run++;stop();nav.hidden=!title;nav.innerText=title;nav.onclick=fn;app.innerHTML=html;if(!Object.keys(recordings).length)app.querySelectorAll('#listen,button[onclick="read()"]').forEach(x=>x.hidden=true);window.scrollTo(0,0)}
 const roster={}
 const endpoint='https://script.google.com/macros/s/AKfycbzjsO75dA2N7vQq_sheEliLKtdNT2jx82yRPqQ9qT9OxTcetdwFSpVaXF77rCZqXaYtRg/exec'
+const shortcut=location.hash.match(/^#([pu])([A-Za-z0-9_-]{22})$/)
+if(shortcut){
+ const hex=Array.from(atob(shortcut[2].replace(/-/g,'+').replace(/_/g,'/')+'=='),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('')
+ const key=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-')
+ history.replaceState(null,'',location.pathname+(shortcut[1]==='u'?'?uji=1':'')+'#akses='+key)
+}
 const testMode=new URLSearchParams(location.search).get('uji')==='1'
 const accessStore=testMode?'akses-uji':'akses'
 const code=new URLSearchParams(location.hash.slice(1)).get('akses')
