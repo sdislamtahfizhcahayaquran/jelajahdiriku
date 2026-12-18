@@ -109,27 +109,36 @@ function speak(t){
 function view(html,title,fn){clearInterval(clock);run++;stop();nav.hidden=!title;nav.innerText=title;nav.onclick=fn;app.innerHTML=html;if(!Object.keys(recordings).length)app.querySelectorAll('#listen,button[onclick="read()"]').forEach(x=>x.hidden=true);window.scrollTo(0,0)}
 const roster={}
 const endpoint='https://script.google.com/macros/s/AKfycbzjsO75dA2N7vQq_sheEliLKtdNT2jx82yRPqQ9qT9OxTcetdwFSpVaXF77rCZqXaYtRg/exec'
+const testMode=new URLSearchParams(location.search).get('uji')==='1'
+const accessStore=testMode?'akses-uji':'akses'
 const code=new URLSearchParams(location.hash.slice(1)).get('akses')
-if(code){sessionStorage.setItem('akses',code);history.replaceState(null,'',location.pathname+location.search)}
+if(code){sessionStorage.setItem(accessStore,code);history.replaceState(null,'',location.pathname+location.search)}
+function deviceId(){
+ if(testMode)return 'test'
+ const k='sdcq-jelajah-2026-device'
+ if(!localStorage.getItem(k))localStorage.setItem(k,'dev-'+crypto.randomUUID())
+ return localStorage.getItem(k)
+}
+if(testMode)document.querySelector('header').insertAdjacentHTML('afterend','<div style="background:#fff2ae;padding:12px;color:#194061">UJI COBA · Hasil masuk ke tab Uji Coba</div>')
 async function callSheet(action,payload){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000)
  try{
- const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,key:sessionStorage.getItem('akses'),...payload})})
+ const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,device:deviceId(),key:sessionStorage.getItem(accessStore),...payload})})
  if(!res.ok)throw Error('server')
  const result=await res.json()
  if(result.error)throw Error(result.error)
  return result.data
  }finally{clearTimeout(timer)}
 }
-let sessionId, requestNo=0,parentEmail=""
-function home(){parentEmail='';
+let sessionId, requestNo=0
+function home(){
 studentName=''
 view(`<div class="hero"><h1>${art(12)} Jelajah <span>Diriku</span></h1>
 <form id="entry" autocomplete="off" onsubmit="event.preventDefault();start()">
 <label for="grade">1. Pilih kelas</label><select required id="grade" onchange="changeClass()"><option value="">Pilih kelasmu</option>${classes.map(c=>'<option>'+c+'</option>').join('')}</select>
 <label for="student">2. Pilih namamu</label><input disabled required id="student" placeholder="Ketik beberapa huruf…" oninput="searchNames()" aria-controls="matches" autocapitalize="words">
 <small id="count" role="status">Pilih kelas dulu untuk melihat daftar nama.</small>
-<div id="matches"></div><label for="email">3. Email orang tua</label><input type="email" autocomplete="email" id="email" required maxlength="254" placeholder="nama@contoh.com" autocapitalize="none"><small id="feedback" role="status">Satu alamat email hanya bisa mengirim satu kali untuk semua kelas.</small><button class="cta" id="play" disabled>Mulai bermain ▶</button></form></div>`,'',null)
+<div id="matches"></div><button class="cta" id="play" disabled>Mulai bermain ▶</button></form></div>`,'',null)
 }
 function changeClass(){
  const c=app.querySelector('#grade').value, token=++requestNo
@@ -142,7 +151,7 @@ function changeClass(){
    if(err?.message==='access'){notice.textContent='Buka alamat permainan yang dikirim sekolah ke grup orang tua.';return}
    notice.innerHTML='Nama belum termuat. <button type="button" onclick="changeClass()">Coba lagi</button>'
  }
- if(!sessionStorage.getItem('akses'))return fail(Error('access'))
+ if(!sessionStorage.getItem(accessStore))return fail(Error('access'))
  callSheet('names',{room:c}).then(list=>{
    if(token!==requestNo)return
    if(!list.length)return fail()
@@ -156,7 +165,7 @@ box.replaceChildren();box.scrollTop=0;play.disabled=true;studentName=''
 notice.textContent=!c?'Pilih kelas dulu untuk melihat daftar nama.':list.length?list.length+' nama · Ketuk namamu':'Nama tidak ditemukan. Periksa kelas atau ejaan.'
 for(let n of list){
 let btn=document.createElement('button');btn.type='button';btn.textContent=n
-btn.onclick=()=>{studentName=n;f.value=n;box.replaceChildren();notice.textContent='✓ '+c+' · '+n;play.disabled=false;app.querySelector('#email').focus()}
+btn.onclick=()=>{studentName=n;f.value=n;box.replaceChildren();notice.textContent='✓ '+c+' · '+n;play.disabled=false;play.focus()}
 box.append(btn)
 }
 }
@@ -165,19 +174,13 @@ async function start(){
 const field=document.getElementById('student'),grade=document.getElementById('grade')
 if(!classes.includes(grade.value))return grade.reportValidity()
 if(!roster[grade.value]?.includes(studentName)||field.value!==studentName)return
-const form=app.querySelector('#entry'),feedback=app.querySelector('#feedback')
-if(form.inert)return
-parentEmail=app.querySelector('#email').value.trim().toLowerCase()
-if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parentEmail)){feedback.textContent='Periksa kembali alamat email.';return}
-form.inert=true;feedback.textContent='Memeriksa email…'
 room=grade.value
+const form=app.querySelector('#entry'),notice=app.querySelector('#count')
+if(form.inert)return
+form.inert=true;notice.textContent='Memeriksa sesi…'
 try{
- const available=await callSheet('check',{room,email:parentEmail})
- if(available!==true)throw Error('duplicate')
-}catch(e){
- feedback.textContent=e.message==='duplicate'?'Email ini sudah digunakan untuk mengirim jawaban.':e.message==='email'?'Periksa kembali alamat email.':'Email belum bisa diperiksa. Silakan coba lagi.'
- form.inert=false;return
-}
+ if(!await callSheet('check',{room})){form.inert=false;notice.textContent='Jawaban sudah dikirim dari browser ini. Terima kasih!';return}
+}catch(e){notice.textContent='Sesi belum bisa dimulai. Periksa koneksi dan aktifkan penyimpanan browser.';form.inert=false;return}
 sessionId=crypto.randomUUID()
 idx=-1;answers=[];practice=undefined;voiceOn=true;welcome()}
 function leave(){
@@ -193,8 +196,12 @@ d.querySelector('#quit').onclick=()=>{d.close();answers=[];idx=-1;practice=undef
 d.showModal()
 }
 const welcomeText="Assalamu\u2019alaikum! Kakak mau mengajak kamu menjelajahi lima pulau. Di setiap pulau, ada permainan dan cerita tentang dirimu. Ingat-ingat kegiatanmu selama seminggu terakhir, ya. Di sini, nggak ada jawaban benar atau salah. Pilih yang paling sesuai dengan pengalamanmu."
+function sampleTest(){
+ if(!testMode)return
+ answers=Array.from({length:30},(_,i)=>i%5);idx=29;nextQ()
+}
 function welcome(){
- view(`<section class="panel"><div class="medal">${art(12)}</div><h2>Yuk, berlayar!</h2><p>${welcomeText}</p><button class="cta" onclick="idx=-1;question()">Coba latihan</button></section>`,'✕ Keluar',leave)
+ view(`<section class="panel"><div class="medal">${art(12)}</div><h2>Yuk, berlayar!</h2><p>${welcomeText}</p><button class="cta" onclick="idx=-1;question()">Coba latihan</button>${testMode?'<div class="tools"><button onclick="sampleTest()">Kirim 30 jawaban contoh</button></div>':''}</section>`,'✕ Keluar',leave)
  speak(welcomeText)
 }
 function read(){speak(idx<0?"Kita coba dulu, yuk. Aku bermain di luar rumah. Nah, selama seminggu terakhir, seberapa sering kamu melakukannya? Pilih tidak pernah, kadang-kadang, sering, atau selalu. Kalau belum ada kesempatan, pilih belum mengalami, ya.":questions[idx])}
@@ -217,11 +224,11 @@ function nextQ(){
 if(idx===29){
  const id=sessionId
  view('<section class="panel"><h2>Menyimpan jawaban…</h2><p>Tunggu sebentar, ya.</p></section>','',null)
- const fail=(e)=>{if(e?.message==='duplicate')return view('<section class="panel"><h2>Email ini sudah digunakan.</h2><p>Jawaban kedua tidak disimpan.</p><button class="cta" onclick="home()">Kembali</button></section>','',null);if(sessionId===id)view('<section class="panel"><h2>Jawaban belum terkonfirmasi</h2><p>Periksa koneksi dan jangan tutup halaman ini.</p><button class="cta" onclick="nextQ()">Kirim ulang</button></section>','',null)}
- callSheet('save',{id,room,email:parentEmail,name:studentName,answers:answers.slice()}).then(saved=>{
+ const fail=(e)=>{if(e?.message==='duplicate')return view('<section class="panel"><h2>Jawaban sudah dikirim dari browser ini.</h2><p>Kiriman kedua tidak disimpan.</p></section>','',null);if(sessionId===id)view('<section class="panel"><h2>Jawaban belum terkonfirmasi</h2><p>Periksa koneksi dan jangan tutup halaman ini.</p><button class="cta" onclick="nextQ()">Kirim ulang</button></section>','',null)}
+ callSheet('save',{id,room,name:studentName,answers:answers.slice()}).then(saved=>{
  if(saved!==id)return fail()
  sessionId=null
- answers=[];view(`<section class="panel"><div class="stamp">${art(13)}</div><h2>Lima pulau selesai!</h2><p>${icons.join(' ')}</p><h2>5 lencana terkumpul!</h2>Terima kasih sudah bercerita dengan jujur.${map(5)}<button class="cta" onclick="home()">Giliran teman →</button></section>`,'Beranda',home);if(voiceOn)speak("Alhamdulillah, kamu sudah menjelajahi lima pulau! Terima kasih, ya, sudah mau bercerita dengan jujur. Sampai jumpa di petualangan berikutnya. Assalamu\u2019alaikum!");
+ answers=[];view(`<section class="panel"><div class="stamp">${art(13)}</div><h2>${testMode?'Tersimpan di tab Uji Coba':'Jawaban sudah tersimpan!'}</h2><p>${icons.join(' ')}</p><h2>5 lencana terkumpul!</h2>Terima kasih sudah bercerita dengan jujur.${map(5)}<button class="cta" onclick="home()">${testMode?'Ulangi uji coba':'Beranda'}</button></section>`,'Beranda',home);if(voiceOn)speak("Alhamdulillah, kamu sudah menjelajahi lima pulau! Terima kasih, ya, sudah mau bercerita dengan jujur. Sampai jumpa di petualangan berikutnya. Assalamu\u2019alaikum!");
  }).catch(fail)
  return}
 if(idx===-1){mission(0);return}
