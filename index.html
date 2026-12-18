@@ -281,11 +281,11 @@ function nextQ(){
 if(idx===29){
  const id=sessionId
  view('<section class="panel"><h2>Menyimpan jawaban…</h2><p>Tunggu sebentar, ya.</p></section>','',null)
- const fail=(e)=>{if(e?.message==='duplicate')return view('<section class="panel"><h2>Kamu sudah mengisi sebelumnya.</h2><p>Jawaban sebelumnya tetap tersimpan.</p><button class="cta" onclick="home()">Lanjut untuk saudara</button></section>','',null);if(sessionId===id)view('<section class="panel"><h2>Jawaban belum terkonfirmasi</h2><p>Periksa koneksi dan jangan tutup halaman ini.</p><button class="cta" onclick="nextQ()">Kirim ulang</button></section>','',null)}
+ const fail=(e)=>{if(e?.message==='duplicate')return view('<section class="panel"><h2>Kamu sudah mengisi sebelumnya.</h2><p>Jawaban sebelumnya tetap tersimpan.</p></section>','',null);if(sessionId===id)view('<section class="panel"><h2>Jawaban belum terkonfirmasi</h2><p>Periksa koneksi dan jangan tutup halaman ini.</p><button class="cta" onclick="nextQ()">Kirim ulang</button></section>','',null)}
  callSheet('save',{id,room,name:studentName,answers:answers.slice()}).then(saved=>{
  if(saved!==id)return fail()
  sessionId=null
- answers=[];view(`<section class="panel"><div class="stamp">${art(13)}</div><h2>${testMode?'Tersimpan di tab Uji Coba':'Jawaban sudah tersimpan!'}</h2><p>${icons.join(' ')}</p><h2>5 lencana terkumpul!</h2>Terima kasih sudah bercerita dengan jujur.${map(5)}<button class="cta" onclick="home()">${testMode?'Ulangi uji coba':'Lanjut untuk saudara'}</button></section>`,'Beranda',home);
+ answers=[];view(`<section class="panel"><div class="stamp">${art(13)}</div><h2>${testMode?'Tersimpan di tab Uji Coba':'Jawaban sudah tersimpan!'}</h2><p>${icons.join(' ')}</p><h2>5 lencana terkumpul!</h2>Terima kasih sudah bercerita dengan jujur.${map(5)}${testMode?'<button class="cta" onclick="home()">Ulangi uji coba</button>':''}</section>`,'',null);
  }).catch(fail)
  return}
 if(idx===-1){mission(0);return}
