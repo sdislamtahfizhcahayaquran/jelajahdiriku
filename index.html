@@ -215,7 +215,7 @@ d.onclose=()=>d.remove()
 d.querySelector('#quit').onclick=()=>{d.close();answers=[];idx=-1;practice=undefined;home();nav.focus()}
 d.showModal()
 }
-const welcomeText="Assalamu\u2019alaikum! Kakak mau mengajak kamu menjelajahi lima pulau. Di setiap pulau, ada permainan dan cerita tentang dirimu. Ingat-ingat kegiatanmu selama seminggu terakhir, ya. Di sini, nggak ada jawaban benar atau salah. Pilih yang paling sesuai dengan pengalamanmu."
+const welcomeText="Assalamu’alaikum! Yuk, jelajahi lima pulau! Di setiap pulau, kamu bisa bermain dan bercerita tentang kegiatanmu seminggu ini. Jawab sesuai pengalamanmu, ya. Tidak ada jawaban benar atau salah."
 function sampleTest(){
  if(!testMode)return
  answers=Array.from({length:30},(_,i)=>i%4);idx=29;nextQ()
